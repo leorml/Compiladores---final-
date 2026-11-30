@@ -106,18 +106,13 @@ function compile() {
   try {
     const source = editor.value;
     const lexResult = Lexer.lexer(source);
-    const parseResult = Parser.parse(lexResult.tokens);
+    const parseResult = Sintatica.parse(lexResult.tokens);
 
     const allErrors = lexResult.errors.concat(parseResult.errors || []);
     const warnings = parseResult.warnings || [];
     allErrors.sort((a, b) => a.line === b.line ? a.col - b.col : a.line - b.line);
 
-    const combinedTokens = [
-      ...Lexer.PREDEFINED_SYMBOLS,
-      ...lexResult.tokens
-    ];
-
-    renderSymbolTable(combinedTokens);
+    renderSymbolTable(lexResult.tokens);
     renderErrors(allErrors, warnings);
     renderDerivationTree(parseResult.tree);
     renderErrorOverlay(allErrors, warnings, source);
@@ -132,28 +127,20 @@ function compile() {
 }
 
 
-let hasScrolledToSourceTokens = false;
-
 function renderSymbolTable(tokens) {
   symBody.innerHTML = '';
   if (!tokens.length) {
-    symBody.innerHTML = '<tr><td colspan="4" class="tbl-placeholder">Nenhum token encontrado</td></tr>';
+    symBody.innerHTML = '<tr><td colspan="5" class="tbl-placeholder">Nenhum token encontrado</td></tr>';
     return;
   }
   const frag = document.createDocumentFragment();
   let n = 1;
-  let firstSourceRow = null;
 
   for (const t of tokens) {
     const tr = document.createElement('tr');
     if (t.error) tr.classList.add('err-row');
-    if (t.line === '-') {
-      tr.classList.add('predef-row');
-    } else if (!firstSourceRow) {
-      firstSourceRow = tr;
-    }
 
-    [n++, t.line, t.token, t.lexema].forEach(v => {
+    [n++, t.line, t.col, t.token, t.lexema].forEach(v => {
       const td = document.createElement('td');
       td.textContent = v == null ? '' : String(v);
       tr.appendChild(td);
@@ -163,16 +150,6 @@ function renderSymbolTable(tokens) {
     frag.appendChild(tr);
   }
   symBody.appendChild(frag);
-
-  if (!hasScrolledToSourceTokens && firstSourceRow) {
-    setTimeout(() => {
-      const wrap = document.getElementById('symtable-wrap');
-      if (wrap) {
-        wrap.scrollTop = firstSourceRow.offsetTop - wrap.offsetTop;
-      }
-    }, 10);
-    hasScrolledToSourceTokens = true;
-  }
 }
 
 
@@ -391,7 +368,7 @@ function newFile() {
   editor.value = '';
   currentFile = 'programa.pas';
   updateGutter(); updateHighlight();
-  symBody.innerHTML = '<tr><td colspan="4" class="tbl-placeholder">Nenhum token</td></tr>';
+  symBody.innerHTML = '<tr><td colspan="5" class="tbl-placeholder">Nenhum token</td></tr>';
   errBody.innerHTML = '<tr><td colspan="2" class="msg-neutral">Clique em Compilar para analisar</td></tr>';
   treeContainer.innerHTML = '<div class="tree-placeholder">Compile para gerar a árvore de derivação.</div>';
 }
@@ -422,16 +399,6 @@ fileInput.addEventListener('change', () => {
 document.getElementById('menu-new').addEventListener('click', newFile);
 document.getElementById('menu-open').addEventListener('click', openFile);
 document.getElementById('menu-save').addEventListener('click', saveFile);
-document.getElementById('menu-exit').addEventListener('click', () => {
-  if (!editor.value.trim() || confirm('Deseja sair?')) window.close();
-});
-document.getElementById('menu-undo').addEventListener('click', () => document.execCommand('undo'));
-document.getElementById('menu-redo').addEventListener('click', () => document.execCommand('redo'));
-document.getElementById('menu-selall').addEventListener('click', () => { editor.focus(); editor.select(); });
-document.getElementById('tb-new').addEventListener('click', newFile);
-document.getElementById('tb-save').addEventListener('click', saveFile);
-document.getElementById('tb-undo').addEventListener('click', () => document.execCommand('undo'));
-document.getElementById('tb-redo').addEventListener('click', () => document.execCommand('redo'));
 
 
 
