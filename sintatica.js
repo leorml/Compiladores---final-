@@ -1,15 +1,3 @@
-/**
- * sintatica.js — Analisador Sintático Descendente Recursivo para dialeto Pascal (PascaLex)
- *
- * Responsabilidades:
- *  - Análise sintática dos tokens gerados pelo analisador léxico
- *  - Construção da árvore de derivação (ParseNode)
- *  - Recuperação de erros sintáticos
- *  - Acionamento da análise semântica (Semantica) com propagação de tipos e regras de símbolos
- *
- * @typedef {{ line:number, col:number, lexema:string, msg:string, isWarning:boolean }} ErrInfo
- * @typedef {{ name:string, children:ParseNode[] }} ParseNode
- */
 'use strict';
 
 (function (global) {
@@ -105,10 +93,6 @@
       }
     }
 
-    // ═══════════════════════════════════════════════════════════════
-    //  GRAMÁTICA
-    // ═══════════════════════════════════════════════════════════════
-
     function parsePrograma() {
       var ch = [];
       ch.push(leaf(consume()));
@@ -128,7 +112,7 @@
 
       if (!at('BEGIN')) {
         addError('Esperado "begin" após declarações', peek());
-        // Avança até encontrar BEGIN ou EOF para tentar analisar o bloco
+
         while (peek() && !at('BEGIN')) consume();
       }
 
@@ -446,7 +430,7 @@
         var inst = parseInst();
         if (inst) ch.push(inst);
         if (pos === before) {
-          // não avançou — token inesperado, pula
+
           var bad = consume();
           if (bad) addError('Token inesperado "' + bad.lexema + '"', bad);
         }
@@ -455,8 +439,6 @@
       for (var i = 0; i < ch.length; i++) r.children.push(ch[i]);
       return r;
     }
-
-    // ── instrução ──────────────────────────────────────────────────
 
     function parseInst() {
       var t = peek();
@@ -478,17 +460,14 @@
         case 'READLN':  case 'READ':
           return parseProcCall();
         default:
-          return null; // caller will handle
+          return null;
       }
     }
 
-    // ── atribuição, chamada ou ID standalone ───────────────────────
-
     function parseAtribOrCall() {
-      var id = consume();  // IDENTIFICADOR
+      var id = consume();
       var sym = sem.checkDeclared(id);
 
-      // ID[expr] := expr ;
       if (at('ABRE_COL')) {
         consume();
         var idxTok = peek();
@@ -515,7 +494,6 @@
         return node('acesso vetor', leaf(id), idxRes.node);
       }
 
-      // ID := expr ;
       if (at('OP_ATRIBUICAO')) {
         consume();
         var targetType2 = sem.checkAssignmentTarget(id, sym, false);
@@ -530,7 +508,6 @@
         return node('atribuição', leaf(id), exprRes.node);
       }
 
-      // ID(params) ;
       if (at('ABRE_PAR')) {
         consume();
         var args = [];
@@ -552,7 +529,6 @@
         return cn;
       }
 
-      // ID ;  → chamada sem argumentos se for procedure, senão WARNING
       if (at('PONTO_VIRGULA')) {
         consume();
         var isProcCall = sem.checkStandaloneIdent(id, sym);
@@ -565,7 +541,7 @@
     }
 
     function parseProcCall() {
-      var id = consume(); // WRITELN, etc.
+      var id = consume();
       var ch = [leaf(id)];
       if (at('ABRE_PAR')) {
         consume();
@@ -586,11 +562,9 @@
       return r;
     }
 
-    // ── if ─────────────────────────────────────────────────────────
-
     function parseIf() {
       var kw = consume();
-      var ch = [leaf(kw)];  // IF
+      var ch = [leaf(kw)];
       var condRes = parseExprTyped();
       if (!condRes.node) addError('Condição esperada após "if"');
       else sem.checkCondition(condRes.type, kw);
@@ -603,11 +577,9 @@
       return node('se (if)', ch[0], ch[1], ch[2], ch[3], ch[4]);
     }
 
-    // ── while ──────────────────────────────────────────────────────
-
     function parseWhile() {
       var kw = consume();
-      var ch = [leaf(kw)];  // WHILE
+      var ch = [leaf(kw)];
       var condRes = parseExprTyped();
       if (!condRes.node) addError('Condição esperada após "while"');
       else sem.checkCondition(condRes.type, kw);
@@ -619,10 +591,8 @@
       return node('enquanto (while)', ch[0], ch[1], ch[2], ch[3]);
     }
 
-    // ── repeat ─────────────────────────────────────────────────────
-
     function parseRepeat() {
-      var ch = [leaf(consume())];  // REPEAT
+      var ch = [leaf(consume())];
       var inst = parseInst();
       if (inst) ch.push(inst);
       else addError('Instrução esperada após "repeat"', peek());
@@ -648,10 +618,8 @@
       return r;
     }
 
-    // ── for ────────────────────────────────────────────────────────
-
     function parseFor() {
-      var ch = [leaf(consume())];  // FOR
+      var ch = [leaf(consume())];
       var idTok = null;
       var idSym = null;
       if (at('IDENTIFICADOR')) {
@@ -684,10 +652,6 @@
       for (var i = 0; i < ch.length; i++) if (ch[i]) r.children.push(ch[i]);
       return r;
     }
-
-    // ═══════════════════════════════════════════════════════════════
-    //  EXPRESSÕES (com propagação de tipos)
-    // ═══════════════════════════════════════════════════════════════
 
     function parseExprTyped() { return parseLogical(); }
 
@@ -753,7 +717,6 @@
     function parseFator() {
       if (!peek()) return { node: null, type: null };
 
-      // (expr)
       if (at('ABRE_PAR')) {
         consume();
         var e = parseExprTyped();
@@ -761,7 +724,6 @@
         return e.node ? { node: node('(expr)', e.node), type: e.type } : { node: null, type: null };
       }
 
-      // ID, ID[expr], ID(args)
       if (at('IDENTIFICADOR')) {
         var id = consume();
         var sym = sem.checkDeclared(id);
@@ -796,13 +758,11 @@
         return { node: leaf(id), type: idType };
       }
 
-      // Literais
       if (atAny('NUMERO_INTEIRO', 'NUMERO_REAL', 'LITERAL', 'VERDADEIRO', 'FALSO')) {
         var litTok = consume();
         return { node: leaf(litTok), type: sem.inferLiteralType(litTok) };
       }
 
-      // Nada encontrado → não é uma expressão válida
       return { node: null, type: null };
     }
 
@@ -813,7 +773,7 @@
       } else if (at('PROGRAM')) {
         tree = parsePrograma();
       } else {
-        // Fallback: tratar como lista de instruções
+
         var ch = [];
         var limit = 0;
         while (peek() && limit++ < 10000) {
@@ -829,7 +789,6 @@
         for (var i = 0; i < ch.length; i++) tree.children.push(ch[i]);
       }
 
-      // Tokens restantes não consumidos?
       if (peek()) {
         addError('Token inesperado "' + peek().lexema + '" após fim esperado do programa', peek());
       }

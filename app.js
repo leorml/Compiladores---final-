@@ -28,19 +28,14 @@ const KEYWORDS_RE = [
   'true','false','record','type','array','of',
 ].join('|');
 
-// Single regex that matches all meaningful tokens in priority order.
-// Groups: 1=lineComment 2=blockCmt1 3=blockCmt2 4=string 5=real 6=int 7=keyword 8=op2 9=op1 10=pun
+// Matches comments and strings only to avoid highlighting keywords inside them;
+// only language keywords (group 5) receive syntax highlighting.
 const HIGHLIGHT_RE = new RegExp(
   '(\\/\\/[^\\n]*)' +                          // 1: // comment
   '|(\\{[^}]*\\})' +                            // 2: { comment }
   '|(\\(\\*[\\s\\S]*?\\*\\))' +                 // 3: (* comment *)
   "|('[^'\\n]*')" +                             // 4: 'string'
-  '|(\\b\\d+\\.\\d+\\b)' +                      // 5: real number
-  '|(\\b\\d+\\b)' +                             // 6: integer
-  '|(\\b(?:' + KEYWORDS_RE + ')\\b)' +          // 7: keywords
-  '|(:=|<>|<=|>=)' +                            // 8: two-char operators
-  '|([=<>+\\-*/])' +                            // 9: single-char operators
-  '|([;:,.(\\)\\[\\]])',                        // 10: punctuation
+  '|(\\b(?:' + KEYWORDS_RE + ')\\b)',           // 5: keywords
   'gi'
 );
 
@@ -58,15 +53,11 @@ function syntaxHighlight(code) {
     if (m.index > last) result += escHtml(code.slice(last, m.index));
 
     const tok = m[0];
-    let cls;
-    if      (m[1] || m[2] || m[3]) cls = 'hl-cmt';
-    else if (m[4])                  cls = 'hl-str';
-    else if (m[5] || m[6])         cls = 'hl-num';
-    else if (m[7])                  cls = 'hl-kw';
-    else if (m[8] || m[9])         cls = 'hl-op';
-    else                            cls = 'hl-pun';
-
-    result += `<span class="${cls}">${escHtml(tok)}</span>`;
+    if (m[5]) {
+      result += `<span class="hl-kw">${escHtml(tok)}</span>`;
+    } else {
+      result += escHtml(tok);
+    }
     last = HIGHLIGHT_RE.lastIndex;
   }
 
@@ -399,6 +390,9 @@ fileInput.addEventListener('change', () => {
 document.getElementById('menu-new').addEventListener('click', newFile);
 document.getElementById('menu-open').addEventListener('click', openFile);
 document.getElementById('menu-save').addEventListener('click', saveFile);
+document.getElementById('btn-automaton').addEventListener('click', () => {
+  window.open('automato.png', '_blank');
+});
 
 
 

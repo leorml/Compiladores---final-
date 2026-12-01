@@ -1,27 +1,11 @@
-/**
- * semantica.js — Analisador Semântico para dialeto Pascal (PascaLex)
- *
- * Responsabilidades:
- *  - Gerenciamento da pilha de escopos (enterScope / leaveScope)
- *  - Tabela de símbolos por escopo com categoria (kind), tipo e assinatura
- *  - Verificação de redeclaração no mesmo escopo e uso de identificadores não declarados
- *  - Verificação de categorias (constante, programa, procedimento, função, vetor, variável)
- *  - Propagação e verificação de compatibilidade de tipos em atribuições,
- *    expressões, condições, laços, vetores e chamadas de subprogramas
- *  - Emissão de avisos semânticos (ex.: instrução sem efeito)
- */
 'use strict';
 
 (function (global) {
-  /**
-   * Cria uma instância de analisador semântico para uma compilação.
-   * @param {{ onError?: (msg: string, tok: object) => void }} [options]
-   */
+
   function create(options) {
     const opts = options || {};
     const onError = typeof opts.onError === 'function' ? opts.onError : null;
 
-    /** @type {Map<string, object>[]} */
     const scopes = [new Map()];
     const errors = [];
     const warnings = [];
@@ -71,12 +55,6 @@
       return currentFunction;
     }
 
-    /**
-     * Registra um símbolo no escopo atual, impedindo redeclaração no mesmo escopo.
-     * @param {object} t
-     * @param {{ kind?: string, type?: string|null, elemType?: string|null, params?: object[], returnType?: string|null }} [info]
-     * @returns {object|null} entrada criada ou null se inválido/redeclarado
-     */
     function declareSymbol(t, info) {
       if (!t || !t.lexema) return null;
       const key = t.lexema.toLowerCase();
@@ -104,11 +82,6 @@
       return declareSymbol(t, info);
     }
 
-    /**
-     * Procura um símbolo do escopo mais interno até o global.
-     * @param {object} t
-     * @returns {object|null}
-     */
     function lookupSymbol(t) {
       if (!t || !t.lexema) return null;
       const key = t.lexema.toLowerCase();
@@ -118,11 +91,6 @@
       return null;
     }
 
-    /**
-     * Verifica se o identificador foi declarado; emite erro caso contrário.
-     * @param {object} t
-     * @returns {object|null} entrada da tabela de símbolos ou null
-     */
     function checkDeclared(t) {
       if (!t || !t.lexema) return null;
       const entry = lookupSymbol(t);
@@ -139,9 +107,6 @@
       return type === 'char' || type === 'string';
     }
 
-    /**
-     * Verifica se um valor de tipo `sourceType` pode ser atribuído a `targetType`.
-     */
     function isAssignable(targetType, sourceType) {
       if (!targetType || !sourceType) return true;
       if (targetType === sourceType) return true;
@@ -150,9 +115,6 @@
       return false;
     }
 
-    /**
-     * Infere o tipo de um token literal.
-     */
     function inferLiteralType(tok) {
       if (!tok) return null;
       switch (tok.token) {
@@ -167,10 +129,6 @@
       }
     }
 
-    /**
-     * Valida se `sym` pode ser alvo de atribuição (inclui retorno da função atual).
-     * Retorna o tipo esperado no lado direito ou null.
-     */
     function checkAssignmentTarget(tok, sym, isIndexed) {
       if (!sym) return null;
 
@@ -205,9 +163,6 @@
       return sym.type || null;
     }
 
-    /**
-     * Verifica compatibilidade de tipos em uma atribuição.
-     */
     function checkAssignment(tok, targetType, exprType) {
       if (!targetType || !exprType) return;
       if (!isAssignable(targetType, exprType)) {
@@ -219,9 +174,6 @@
       }
     }
 
-    /**
-     * Valida acesso indexado `id[idx]` e retorna o tipo do elemento.
-     */
     function checkArrayAccess(tok, sym, idxType, idxTok) {
       if (idxType && idxType !== 'integer') {
         addError('Índice de vetor deve ser do tipo integer, encontrado ' + idxType, idxTok || tok);
@@ -234,10 +186,6 @@
       return sym.elemType || null;
     }
 
-    /**
-     * Valida chamada de procedimento (como instrução) ou função (em expressão).
-     * Retorna o tipo de retorno (para funções) ou null.
-     */
     function checkCall(tok, sym, argTypes, inExpression) {
       if (!sym) return null;
 
@@ -283,9 +231,6 @@
       return sym.kind === 'function' ? (sym.returnType || sym.type || null) : null;
     }
 
-    /**
-     * Valida uso de um identificador isolado como fator de expressão e retorna seu tipo.
-     */
     function checkExprIdent(tok, sym) {
       if (!sym) return null;
       if (sym.kind === 'program') {
@@ -305,9 +250,6 @@
       return sym.type || null;
     }
 
-    /**
-     * Valida operador unário (+, -, not) e retorna o tipo resultante.
-     */
     function checkUnaryOp(opTok, operandType) {
       if (opTok.token === 'NAO') {
         if (operandType && operandType !== 'boolean') {
@@ -325,13 +267,9 @@
       return operandType;
     }
 
-    /**
-     * Valida operador binário e retorna o tipo resultante.
-     */
     function checkBinaryOp(opTok, leftType, rightType) {
       const tok = opTok.token;
 
-      // Lógicos: and / or
       if (tok === 'OU' || tok === 'E') {
         if (leftType && rightType && (leftType !== 'boolean' || rightType !== 'boolean')) {
           addError(
@@ -345,7 +283,6 @@
         return 'boolean';
       }
 
-      // Relacionais: =, <>, <, <=, >, >=
       if (
         tok === 'OP_IGUAL' || tok === 'OP_DIFERENTE' ||
         tok === 'OP_MENOR' || tok === 'OP_MENOR_IGUAL' ||
@@ -367,7 +304,6 @@
         return 'boolean';
       }
 
-      // Aritméticos: div / mod (apenas integer)
       if (tok === 'DIV' || tok === 'MOD') {
         if (leftType && rightType && (leftType !== 'integer' || rightType !== 'integer')) {
           addError(
@@ -381,7 +317,6 @@
         return 'integer';
       }
 
-      // Divisão real: /
       if (tok === 'OP_DIV') {
         if (leftType && rightType && (!isNumeric(leftType) || !isNumeric(rightType))) {
           addError(
@@ -394,7 +329,6 @@
         return 'real';
       }
 
-      // Adição (+): numéricos ou concatenação char/string
       if (tok === 'OP_MAIS') {
         if (!leftType || !rightType) return null;
         if (isNumeric(leftType) && isNumeric(rightType)) {
@@ -410,7 +344,6 @@
         return null;
       }
 
-      // Subtração (-) e Multiplicação (*)
       if (tok === 'OP_MENOS' || tok === 'OP_MULT') {
         if (!leftType || !rightType) return null;
         if (isNumeric(leftType) && isNumeric(rightType)) {
@@ -427,9 +360,6 @@
       return null;
     }
 
-    /**
-     * Valida condição booleana de if / while / repeat-until.
-     */
     function checkCondition(condType, kwTok) {
       if (condType && condType !== 'boolean') {
         addError(
@@ -439,9 +369,6 @@
       }
     }
 
-    /**
-     * Valida variável de controle e limites do laço `for`.
-     */
     function checkForLoop(idTok, idSym, startType, endType) {
       if (idSym) {
         if (idSym.kind !== 'var' && idSym.kind !== 'param') {
@@ -472,10 +399,6 @@
       }
     }
 
-    /**
-     * Verifica instrução isolada `id;`: chamada válida se for procedure sem args,
-     * caso contrário emite aviso de instrução sem efeito.
-     */
     function checkStandaloneIdent(t, sym) {
       if (!sym) return false;
       if (sym.kind === 'procedure') {

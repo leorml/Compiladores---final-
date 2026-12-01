@@ -290,12 +290,6 @@ body { display: flex; flex-direction: column; overflow: hidden; }
 
 
 .hl-kw  { color: #00008b; font-weight: bold; }
-.hl-num { color: #b06000; }
-.hl-str { color: #008000; }
-.hl-cmt { color: #777; font-style: italic; }
-.hl-op  { color: #800080; }
-.hl-pun { color: #555; }
-.hl-id  { color: #111; }
 
 
 #bottom-panel {
