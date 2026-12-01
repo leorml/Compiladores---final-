@@ -189,6 +189,15 @@
       return { node: null, type: null, elemType: null };
     }
 
+    // vetor no formato do Anexo I: variavel -> ID[exprOp]  (ex: v[10] : integer;)
+    function pularTamanhoVetor() {
+      if (!at('ABRE_COL')) return false;
+      consume();
+      while (peek() && !at('FECHA_COL') && !atAny('DOIS_PONTOS', 'PONTO_VIRGULA', 'BEGIN')) consume();
+      expectTok('FECHA_COL');
+      return true;
+    }
+
     function parseDeclVar() {
       var ch = [leaf(consume())];
       while (peek() && !atAny('BEGIN', 'PROCEDURE', 'FUNCTION', 'CONST', 'VAR')) {
@@ -206,12 +215,14 @@
         var t1 = consume();
         var varToks = [t1];
         var ids = [leaf(t1)];
+        var isVet = [pularTamanhoVetor()];
         while (at('VIRGULA')) {
           consume();
           if (at('IDENTIFICADOR')) {
             var t2 = consume();
             varToks.push(t2);
             ids.push(leaf(t2));
+            isVet.push(pularTamanhoVetor());
           } else { addError('Identificador esperado após ","'); break; }
         }
 
@@ -230,7 +241,8 @@
         var vElemType = tipoInfo ? tipoInfo.elemType : null;
 
         for (var k = 0; k < varToks.length; k++) {
-          sem.declareSymbol(varToks[k], { kind: 'var', type: vType, elemType: vElemType });
+          if (isVet[k]) sem.declareSymbol(varToks[k], { kind: 'var', type: 'array', elemType: vType });
+          else sem.declareSymbol(varToks[k], { kind: 'var', type: vType, elemType: vElemType });
         }
 
         if (at('PONTO_VIRGULA')) consume();
